@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>一闪 · 阅后即焚卡片</title>
+
+<!-- Google Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Serif+SC:wght@400;600;700&family=Zhi+Mang+Xing&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body {
+  width: 100%;
+  height: 100%;
+  height: -webkit-fill-available;
+  overflow: hidden;
+  background: #000000;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  color: #ffffff;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* --- Expired Overlay (Self-Destruct) --- */
+.expired-overlay {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(circle at center, #1a1a1e 0%, #08080a 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+  padding: 32px 24px;
+  text-align: center;
+}
+.expired-overlay.show {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.expired-icon {
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 24px;
+  box-shadow: 0 0 30px rgba(255,255,255,0.05);
+  animation: pulseGlow 3s infinite ease-in-out;
+}
+@keyframes pulseGlow {
+  0%, 100% { transform: scale(1); opacity: 0.8; }
+  50% { transform: scale(1.05); opacity: 1; }
+}
+.expired-icon svg { width: 40px; height: 40px; stroke: #e11d48; fill: none; stroke-width: 2; }
+
+.expired-title {
+  font-size: 26px;
+  font-weight: 700;
+  color: #ffffff;
+  margin-bottom: 10px;
+  letter-spacing: -0.01em;
+}
+
+.expired-desc {
+  font-size: 15px;
+  color: rgba(255,255,255,0.5);
+  line-height: 1.6;
+  max-width: 320px;
+  margin-bottom: 32px;
+}
+
+.expired-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 28px;
+  border-radius: 100px;
+  background: rgba(255,255,255,0.1);
+  border: 1px solid rgba(255,255,255,0.2);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  backdrop-filter: blur(10px);
+  transition: all 0.2s ease;
+}
+.expired-btn:hover {
+  background: rgba(255,255,255,0.2);
+  transform: translateY(-1px);
+}
+
+/* --- Slides Container --- */
+.slide-container {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: -webkit-fill-available;
+}
+
+.slide {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transform: scale(0.96);
+  transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1), transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.slide.active {
+  opacity: 1;
+  transform: scale(1);
+  pointer-events: auto;
+}
+
+/* Dual-Layer Adaptive Background Engine */
+.slide-backdrop-blur {
+  position: absolute;
+  inset: -30px;
+  background-size: cover;
+  background-position: center;
+  filter: blur(28px) brightness(0.65) contrast(1.1);
+  transform: scale(1.15);
+  z-index: 1;
+}
+
+.slide-bg-main {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  z-index: 2;
+}
+
+.slide-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, rgba(0,0,0,0.08) 0%, rgba(0,0,0,0.45) 100%);
+  z-index: 3;
+}
+
+.slide-content-wrap {
+  position: relative;
+  z-index: 10;
+  max-width: 88%;
+  max-height: 80%;
+  padding: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.slide-content-wrap::-webkit-scrollbar { display: none; }
+
+.slide-text {
+  width: 100%;
+  text-align: center;
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 0.5s ease 0.15s, transform 0.5s ease 0.15s;
+  text-shadow: 0 2px 18px rgba(0,0,0,0.35);
+}
+
+.slide.active .slide-text {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Character level text flow inside viewer */
+.card-text-flow {
+  display: block;
+  width: 100%;
+  text-align: center;
+  line-height: 1.4;
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+
+.card-text-flow span {
+  display: inline;
+  vertical-align: baseline;
+  line-height: 1.4;
+}
+
+/* --- Top Header Badge --- */
+.wechat-header-badge {
+  position: fixed;
+  top: max(16px, env(safe-area-inset-top));
+  left: 20px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  padding: 6px 14px;
+  border-radius: 100px;
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+  letter-spacing: 0.02em;
+}
+.wechat-header-badge .fire-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ff3b30;
+  box-shadow: 0 0 8px #ff3b30;
+}
+
+/* Page Indicator Pill */
+.page-pill {
+  position: fixed;
+  top: max(16px, env(safe-area-inset-top));
+  right: 20px;
+  z-index: 20;
+  background: rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  padding: 6px 14px;
+  border-radius: 100px;
+  font-size: 12px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+/* --- Bottom Indicators & Hints --- */
+.bottom-controls {
+  position: fixed;
+  bottom: max(24px, env(safe-area-inset-bottom));
+  left: 0;
+  right: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.indicator-dots {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.3);
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.dot.active {
+  width: 20px;
+  border-radius: 100px;
+  background: rgba(255, 255, 255, 0.95);
+}
+
+.nav-hint {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.45);
+  letter-spacing: 0.04em;
+  transition: opacity 0.5s;
+}
+.nav-hint.hidden { opacity: 0; }
+
+/* Desktop Arrows */
+.arrow-btn {
+  position: fixed;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 20;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.12);
+  border: 1px solid rgba(255,255,255,0.2);
+  color: rgba(255,255,255,0.85);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  transition: all 0.2s;
+}
+.arrow-btn:hover { background: rgba(255,255,255,0.25); color: #ffffff; }
+.arrow-btn.prev { left: 24px; }
+.arrow-btn.next { right: 24px; }
+.arrow-btn.hidden { opacity: 0; pointer-events: none; }
+
+@media (max-width: 640px) {
+  .arrow-btn { display: none; }
+}
+</style>
+</head>
+<body>
+
+<!-- Self-Destruct Expired Overlay -->
+<div class="expired-overlay" id="expiredOverlay">
+  <div class="expired-icon">
+    <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="10"/>
+      <line x1="12" y1="8" x2="12" y2="12"/>
+      <line x1="12" y1="16" x2="12.01" y2="16"/>
+    </svg>
+  </div>
+  <div class="expired-title">此留言卡片已销毁</div>
+  <div class="expired-desc">该二维码为一次性查阅，留言已被查阅并自动永久销毁。</div>
+  <a class="expired-btn" href="/">创建你的一次性留言卡片 →</a>
+</div>
+
+<!-- Top Badges -->
+<div class="wechat-header-badge" id="headerBadge">
+  <span class="fire-dot"></span>
+  <span>一次性留言 · 阅后即焚</span>
+</div>
+<div class="page-pill" id="pagePill">1 / 1</div>
+
+<!-- Slides -->
+<div class="slide-container" id="slideContainer"></div>
+
+<!-- Desktop Arrows -->
+<button class="arrow-btn prev hidden" id="prevBtn">
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="15 18 9 12 15 6"/>
+  </svg>
+</button>
+<button class="arrow-btn next" id="nextBtn">
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="9 18 15 12 9 6"/>
+  </svg>
+</button>
+
+<!-- Bottom Controls -->
+<div class="bottom-controls">
+  <div class="indicator-dots" id="indicatorDots"></div>
+  <div class="nav-hint" id="navHint">点击屏幕两侧或滑动切换卡片</div>
+</div>
+
+<script>
+const project = {{ project | tojson }};
+const isFirst = {{ is_first | tojson }};
+
+if (!isFirst) {
+  document.getElementById("expiredOverlay").classList.add("show");
+  document.getElementById("headerBadge").style.display = "none";
+  document.getElementById("pagePill").style.display = "none";
+  document.querySelector(".bottom-controls").style.display = "none";
+} else {
+  initSlides(project.pages || []);
+}
+
+function initSlides(pages) {
+  if (!pages || pages.length === 0) return;
+
+  const container = document.getElementById("slideContainer");
+  const dotsContainer = document.getElementById("indicatorDots");
+  const pagePill = document.getElementById("pagePill");
+  const prevBtn = document.getElementById("prevBtn");
+  const nextBtn = document.getElementById("nextBtn");
+  const navHint = document.getElementById("navHint");
+
+  let currentIndex = 0;
+
+  // Build slides
+  pages.forEach((page, i) => {
+    const slide = document.createElement("div");
+    slide.className = "slide" + (i === 0 ? " active" : "");
+
+    // Background Layers
+    if (page.background_type === "image" && page.background_value) {
+      const backdrop = document.createElement("div");
+      backdrop.className = "slide-backdrop-blur";
+      backdrop.style.backgroundImage = `url('${page.background_value}')`;
+
+      const mainBg = document.createElement("div");
+      mainBg.className = "slide-bg-main";
+      mainBg.style.backgroundImage = `url('${page.background_value}')`;
+
+      const vignette = document.createElement("div");
+      vignette.className = "slide-vignette";
+
+      slide.appendChild(backdrop);
+      slide.appendChild(mainBg);
+      slide.appendChild(vignette);
+    } else if (page.background_type === "gradient") {
+      slide.style.backgroundImage = page.background_value || "linear-gradient(135deg, #667eea, #764ba2)";
+    } else {
+      slide.style.backgroundColor = page.background_value || "#1d1d1f";
+    }
+
+    // Text Wrap
+    const wrap = document.createElement("div");
+    wrap.className = "slide-content-wrap";
+
+    const textEl = document.createElement("div");
+    textEl.className = "slide-text";
+    textEl.innerHTML = page.text_content || "…";
+
+    wrap.appendChild(textEl);
+    slide.appendChild(wrap);
+    container.appendChild(slide);
+
+    // Dots
+    const dot = document.createElement("div");
+    dot.className = "dot" + (i === 0 ? " active" : "");
+    dotsContainer.appendChild(dot);
+  });
+
+  function updateState(idx) {
+    const slides = container.querySelectorAll(".slide");
+    const dots = dotsContainer.querySelectorAll(".dot");
+
+    slides.forEach(s => s.classList.remove("active"));
+    dots.forEach(d => d.classList.remove("active"));
+
+    slides[idx].classList.add("active");
+    dots[idx].classList.add("active");
+
+    pagePill.textContent = `${idx + 1} / ${pages.length}`;
+    currentIndex = idx;
+
+    prevBtn.classList.toggle("hidden", currentIndex === 0);
+    nextBtn.classList.toggle("hidden", currentIndex === pages.length - 1);
+  }
+
+  function next() {
+    if (currentIndex < pages.length - 1) updateState(currentIndex + 1);
+  }
+
+  function prev() {
+    if (currentIndex > 0) updateState(currentIndex - 1);
+  }
+
+  prevBtn.addEventListener("click", prev);
+  nextBtn.addEventListener("click", next);
+
+  // Keyboard navigation
+  document.addEventListener("keydown", (e) => {
+    if (["ArrowRight", "ArrowDown", " "].includes(e.key)) {
+      e.preventDefault();
+      next();
+    } else if (["ArrowLeft", "ArrowUp"].includes(e.key)) {
+      e.preventDefault();
+      prev();
+    }
+  });
+
+  // Tap left/right side
+  container.addEventListener("click", (e) => {
+    if (e.target.closest(".arrow-btn")) return;
+    const x = e.clientX;
+    const width = window.innerWidth;
+    if (x < width * 0.4) {
+      prev();
+    } else {
+      next();
+    }
+  });
+
+  // Touch Swipe
+  let startX = 0, startY = 0;
+  container.addEventListener("touchstart", (e) => {
+    startX = e.touches[0].clientX;
+    startY = e.touches[0].clientY;
+  }, { passive: true });
+
+  container.addEventListener("touchend", (e) => {
+    const dx = e.changedTouches[0].clientX - startX;
+    const dy = e.changedTouches[0].clientY - startY;
+    if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 40) {
+      if (dx < 0) next();
+      else prev();
+    }
+  }, { passive: true });
+
+  // Hide hint on interaction
+  function hideHint() {
+    navHint.classList.add("hidden");
+    document.removeEventListener("touchstart", hideHint);
+    document.removeEventListener("click", hideHint);
+  }
+  document.addEventListener("touchstart", hideHint, { once: true });
+  document.addEventListener("click", hideHint, { once: true });
+
+  updateState(0);
+}
+</script>
+</body>
+</html>

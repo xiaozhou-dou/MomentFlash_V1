@@ -1,0 +1,1233 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>一闪 · 一次性留言编辑器</title>
+
+<!-- Google Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Serif+SC:wght@400;600;700&family=Zhi+Mang+Xing&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --bg: #f5f6f8;
+  --surface: #ffffff;
+  --border: #e2e4e8;
+  --border-focus: #0071e3;
+  --text: #1d1d1f;
+  --text-secondary: #6e6e73;
+  --accent: #0071e3;
+  --accent-hover: #0077ed;
+  --radius: 12px;
+  --shadow: 0 2px 12px rgba(0,0,0,0.05);
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  padding-bottom: 90px;
+}
+
+/* --- Toolbar --- */
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: rgba(255,255,255,0.88);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--border);
+  padding: 14px 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.toolbar-brand {
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.toolbar-brand span.dot { color: var(--accent); }
+.toolbar-brand span.badge {
+  font-size: 11px;
+  font-weight: 600;
+  background: #e8f2ff;
+  color: var(--accent);
+  padding: 2px 8px;
+  border-radius: 100px;
+}
+
+.toolbar-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 18px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  transition: all 0.15s ease;
+  line-height: 1.4;
+  user-select: none;
+}
+.btn:hover { background: #f0f1f4; }
+.btn-primary {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+  box-shadow: 0 2px 8px rgba(0,113,227,0.25);
+}
+.btn-primary:hover { background: var(--accent-hover); }
+.btn-primary:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
+.btn-danger { color: #dc2626; border-color: #fecaca; background: #fff5f5; }
+.btn-danger:hover { background: #fee2e2; }
+.btn-sm { padding: 6px 12px; font-size: 13px; }
+
+/* --- Container --- */
+.container {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 28px 20px 40px;
+}
+
+.header-meta {
+  margin-bottom: 24px;
+}
+.header-meta h1 {
+  font-size: 24px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+.header-meta p {
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+/* --- Page Editor Cards --- */
+.page-list {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.page-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 22px;
+  box-shadow: var(--shadow);
+  transition: all 0.2s ease;
+  position: relative;
+}
+
+.page-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #f0f1f3;
+}
+
+.page-number {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+  background: #e8f2ff;
+  padding: 4px 12px;
+  border-radius: 100px;
+}
+
+.page-content-grid {
+  display: grid;
+  grid-template-columns: 1fr 320px;
+  gap: 24px;
+}
+
+@media (max-width: 860px) {
+  .page-content-grid { grid-template-columns: 1fr; }
+}
+
+/* --- Left Controls --- */
+.editor-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.field-label-hint {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--accent);
+}
+
+/* Standard Plain Text Area */
+.page-text-area {
+  width: 100%;
+  min-height: 120px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 15px;
+  line-height: 1.6;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  color: var(--text);
+  background: #fafafa;
+  resize: vertical;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.page-text-area:focus {
+  background: #ffffff;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(0,113,227,0.12);
+}
+
+/* Control Panels (Styling & Background) */
+.panel-section {
+  background: #f9fafb;
+  border: 1px solid #ebedf0;
+  border-radius: 10px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.panel-title {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* Selection Mode Badge */
+.selection-badge {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+  background: #e8f2ff;
+  padding: 3px 10px;
+  border-radius: 4px;
+  transition: all 0.2s;
+}
+.selection-badge.active {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+/* Control Row */
+.control-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.color-picker-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.color-picker-input {
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 2px;
+  cursor: pointer;
+  background: #fff;
+}
+
+.color-swatches {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.color-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1px rgba(0,0,0,0.15);
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+.color-swatch:hover { transform: scale(1.15); }
+
+/* Select styling */
+.select-input {
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 13px;
+  background: #fff;
+  color: var(--text);
+  cursor: pointer;
+  outline: none;
+  flex: 1;
+  min-width: 140px;
+}
+.select-input:focus { border-color: var(--accent); }
+
+/* Slider styling */
+.range-slider-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+}
+.range-slider {
+  flex: 1;
+  height: 6px;
+  -webkit-appearance: none;
+  appearance: none;
+  background: #e2e4e8;
+  border-radius: 3px;
+  outline: none;
+}
+.range-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--accent);
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+}
+.range-value {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  min-width: 32px;
+  text-align: right;
+}
+
+.preset-chips {
+  display: flex;
+  gap: 4px;
+}
+.chip-btn {
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #fff;
+  font-size: 11px;
+  cursor: pointer;
+  color: var(--text-secondary);
+}
+.chip-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+/* Background Selector */
+.bg-type-tabs {
+  display: flex;
+  gap: 4px;
+  background: #ebeef2;
+  border-radius: 8px;
+  padding: 3px;
+}
+.bg-tab-btn {
+  flex: 1;
+  padding: 6px;
+  border: none;
+  background: transparent;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.bg-tab-btn.active {
+  background: #ffffff;
+  color: var(--text);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+}
+
+.gradient-grid {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.gradient-swatch {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+.gradient-swatch:hover { transform: scale(1.1); }
+.gradient-swatch.active { border-color: var(--accent); transform: scale(1.1); }
+
+.file-upload-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.file-upload-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 1px dashed var(--accent);
+  border-radius: 8px;
+  background: #e8f2ff;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.file-upload-btn:hover { background: #d0e4ff; }
+.file-upload-input { display: none; }
+
+/* --- Right Phone Preview --- */
+.preview-column {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.phone-mockup {
+  width: 100%;
+  max-width: 280px;
+  height: 360px;
+  border-radius: 20px;
+  border: 3px solid #1d1d1f;
+  background: #000;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.12);
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.phone-mockup-backdrop {
+  position: absolute;
+  inset: -20px;
+  background-size: cover;
+  background-position: center;
+  filter: blur(20px) brightness(0.65);
+  transform: scale(1.15);
+  transition: all 0.3s ease;
+}
+
+.phone-mockup-bg {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  transition: all 0.3s ease;
+}
+
+.phone-mockup-overlay {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at center, rgba(0,0,0,0.05) 0%, rgba(0,0,0,0.3) 100%);
+  pointer-events: none;
+}
+
+.phone-mockup-content {
+  position: relative;
+  z-index: 5;
+  width: 88%;
+  max-height: 85%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  overflow-y: auto;
+  transition: all 0.2s ease;
+}
+
+/* Card Text Flow Container for precise inline baseline flow */
+.card-text-flow {
+  display: block;
+  width: 100%;
+  text-align: center;
+  line-height: 1.4;
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+
+.card-text-flow span {
+  display: inline;
+  vertical-align: baseline;
+  line-height: 1.4;
+}
+
+.preview-label {
+  font-size: 12px;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+/* --- Footer --- */
+.footer-actions {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: rgba(255,255,255,0.92);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-top: 1px solid var(--border);
+  padding: 14px 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  z-index: 100;
+}
+
+/* --- QR Modal --- */
+.modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.55);
+  backdrop-filter: blur(6px);
+  z-index: 200;
+  align-items: center;
+  justify-content: center;
+}
+.modal-overlay.open { display: flex; }
+
+.modal-box {
+  background: var(--surface);
+  border-radius: 20px;
+  padding: 36px 32px;
+  max-width: 420px;
+  width: 90%;
+  text-align: center;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.25);
+  animation: modalIn 0.25s ease;
+}
+
+@keyframes modalIn {
+  from { opacity: 0; transform: scale(0.92) translateY(12px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.modal-title {
+  font-size: 22px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+.modal-subtitle {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-bottom: 20px;
+  line-height: 1.5;
+}
+
+.qr-image-wrap {
+  width: 220px;
+  height: 220px;
+  margin: 0 auto 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px;
+  background: #fff;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.06);
+}
+.qr-image-wrap img {
+  width: 100%;
+  height: 100%;
+}
+
+.qr-url {
+  font-size: 12px;
+  color: var(--accent);
+  word-break: break-all;
+  margin-bottom: 20px;
+  padding: 8px 12px;
+  background: #f0f7ff;
+  border-radius: 6px;
+}
+
+/* Toast */
+.toast {
+  position: fixed;
+  bottom: 84px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #1d1d1f;
+  color: #fff;
+  padding: 12px 24px;
+  border-radius: 8px;
+  font-size: 14px;
+  z-index: 300;
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+}
+.toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<!-- Toolbar -->
+<header class="toolbar">
+  <div class="toolbar-brand">
+    一闪 <span class="dot">•</span> 一次性留言 <span class="badge">阅后即焚</span>
+  </div>
+  <div class="toolbar-actions">
+    <button class="btn btn-sm" id="addPageBtnTop">+ 添加页面</button>
+    <button class="btn btn-primary" id="generateBtnTop">生成微信扫码二维码</button>
+  </div>
+</header>
+
+<!-- Main Container -->
+<div class="container">
+  <div class="header-meta">
+    <h1>创建你的一次性卡片留言</h1>
+    <p>在输入框按 Enter 即可直接换行。选中文字可独立调整大小/颜色/字体；未选中时调整全框文字。</p>
+  </div>
+
+  <div class="page-list" id="pageList"></div>
+</div>
+
+<!-- Footer Actions -->
+<div class="footer-actions">
+  <button class="btn" id="addPageBtnBottom">+ 添加页面</button>
+  <button class="btn btn-primary" id="generateBtnBottom">生成微信扫码二维码</button>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- QR Code Modal -->
+<div class="modal-overlay" id="qrModal">
+  <div class="modal-box">
+    <div class="modal-title">二维码生成成功！</div>
+    <div class="modal-subtitle">请使用微信或手机浏览器扫描二维码。<br><strong style="color:#e11d48;">扫描查看一次后即可自动永久销毁。</strong></div>
+    <div class="qr-image-wrap">
+      <img id="qrImage" alt="微信扫码二维码">
+    </div>
+    <div class="qr-url" id="qrUrl"></div>
+    <div style="display:flex;gap:10px;justify-content:center;">
+      <a class="btn btn-primary" id="qrDownloadBtn" style="text-decoration:none;">保存二维码图片</a>
+      <button class="btn" id="modalCloseBtn">关闭</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const GRADIENT_PRESETS = [
+  { name: "日落浪漫", value: "linear-gradient(135deg, #f093fb 0%, #f5576c 100%)" },
+  { name: "湛蓝海洋", value: "linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)" },
+  { name: "静谧森林", value: "linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)" },
+  { name: "梦幻紫罗兰", value: "linear-gradient(135deg, #a18cd1 0%, #fbc2eb 100%)" },
+  { name: "热烈火焰", value: "linear-gradient(135deg, #fa709a 0%, #fee140 100%)" },
+  { name: "星空极光", value: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)" },
+  { name: "暖阳金黄", value: "linear-gradient(135deg, #f6d365 0%, #fda085 100%)" },
+  { name: "深邃午夜", value: "linear-gradient(135deg, #0c3483 0%, #a2b6df 100%)" }
+];
+
+const FONT_OPTIONS = [
+  { name: "经典黑体 (Modern Sans)", value: "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif" },
+  { name: "典雅明宋 (Noto Serif SC)", value: "'Noto Serif SC', 'Songti SC', Georgia, serif" },
+  { name: "豪放正书 (Ma Shan Zheng)", value: "'Ma Shan Zheng', 'STKaiti', cursive" },
+  { name: "流畅行书 (Zhi Mang Xing)", value: "'Zhi Mang Xing', 'KaiTi', cursive" },
+  { name: "打字机体 (Monospace)", value: "'Courier New', Courier, monospace" }
+];
+
+let pageCounter = 0;
+const pageList = document.getElementById("pageList");
+const pageDataMap = new Map();
+
+function createPageData() {
+  const id = ++pageCounter;
+  const initialText = "我们大家有\n力量";
+  const defaultStyle = {
+    fontColor: "#ffffff",
+    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif",
+    fontSize: 28
+  };
+  
+  // Character-level style mapping array
+  const charStyles = Array.from({ length: initialText.length }, () => ({ ...defaultStyle }));
+
+  const data = {
+    id,
+    rawText: initialText,
+    bgType: "color",
+    bgValue: "#1d1d1f",
+    defaultStyle,
+    charStyles,
+    imageUrl: null,
+    imageName: null,
+    selStart: 0,
+    selEnd: 0
+  };
+  pageDataMap.set(id, data);
+  return data;
+}
+
+function escapeHtml(str) {
+  if (!str) return "";
+  const div = document.createElement("div");
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+// Adjust charStyles length whenever rawText is modified by typing/deleting
+function syncCharStyles(d, newText) {
+  const oldLen = d.charStyles.length;
+  const newLen = newText.length;
+  if (newLen === oldLen) return;
+
+  if (newLen > oldLen) {
+    const diff = newLen - oldLen;
+    const insertAt = Math.max(0, d.selStart - diff);
+    const inheritStyle = d.charStyles[insertAt - 1] ? { ...d.charStyles[insertAt - 1] } : { ...d.defaultStyle };
+    const newItems = Array.from({ length: diff }, () => ({ ...inheritStyle }));
+    d.charStyles.splice(insertAt, 0, ...newItems);
+  } else {
+    const diff = oldLen - newLen;
+    const deleteAt = Math.max(0, d.selStart);
+    d.charStyles.splice(deleteAt, diff);
+  }
+}
+
+// Generate HTML with character-level styling and line breaks
+function generateRenderedHtml(d, isPreviewMode = false) {
+  const text = d.rawText || "";
+  if (!text) return "";
+
+  let html = "";
+  let currentChunk = "";
+  let currentKey = null;
+
+  function getKey(st) {
+    return `${st.fontColor}||${st.fontFamily}||${st.fontSize}`;
+  }
+
+  function flushChunk(key, chunk) {
+    if (!chunk) return "";
+    const parts = key.split("||");
+    const color = parts[0];
+    const family = parts[1];
+    let size = parseInt(parts[2]) || 28;
+
+    // Scale font size slightly for mini phone preview box
+    if (isPreviewMode) {
+      size = Math.max(12, Math.round(size * 0.7));
+    }
+
+    const safe = escapeHtml(chunk).replace(/\n/g, "<br>");
+    return `<span style="color:${color};font-family:${family};font-size:${size}px;">${safe}</span>`;
+  }
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    const st = d.charStyles[i] || d.defaultStyle;
+    const key = getKey(st);
+
+    if (currentKey === null) {
+      currentKey = key;
+      currentChunk = ch;
+    } else if (key === currentKey) {
+      currentChunk += ch;
+    } else {
+      html += flushChunk(currentKey, currentChunk);
+      currentKey = key;
+      currentChunk = ch;
+    }
+  }
+
+  if (currentChunk) {
+    html += flushChunk(currentKey, currentChunk);
+  }
+
+  return `<div class="card-text-flow">${html}</div>`;
+}
+
+function renderPageCard(data) {
+  const card = document.createElement("div");
+  card.className = "page-card";
+  card.dataset.pageId = data.id;
+
+  card.innerHTML = `
+    <div class="page-card-header">
+      <span class="page-number">第 ${pageList.children.length + 1} 页</span>
+      <button class="btn btn-sm btn-danger remove-page-btn">删除本页</button>
+    </div>
+
+    <div class="page-content-grid">
+      <!-- Left Controls -->
+      <div class="editor-controls">
+        <div class="field-group">
+          <div class="field-label">
+            <span>留言内容</span>
+            <span class="field-label-hint">↵ 支持按 Enter 换行</span>
+          </div>
+          <textarea class="page-text-area" placeholder="在此输入这页想传递的文字内容...">${escapeHtml(data.rawText)}</textarea>
+        </div>
+
+        <!-- Typography Settings -->
+        <div class="panel-section">
+          <div class="panel-title">
+            <span>✏️ 文字样式与排版</span>
+            <span class="selection-badge" id="selectionBadge-${data.id}">未选定文本（调整全框所有文字）</span>
+          </div>
+          
+          <!-- Font Color -->
+          <div class="control-row">
+            <span style="font-size:12px;font-weight:600;min-width:60px;color:var(--text-secondary);">文字颜色:</span>
+            <div class="color-picker-wrap">
+              <input type="color" class="color-picker-input font-color-picker" value="${data.defaultStyle.fontColor}">
+            </div>
+            <div class="color-swatches">
+              <div class="color-swatch" style="background:#FFFFFF" data-color="#FFFFFF" title="纯白"></div>
+              <div class="color-swatch" style="background:#1D1D1F" data-color="#1D1D1F" title="墨黑"></div>
+              <div class="color-swatch" style="background:#E11D48" data-color="#E11D48" title="胭脂红"></div>
+              <div class="color-swatch" style="background:#F59E0B" data-color="#F59E0B" title="琥珀黄"></div>
+              <div class="color-swatch" style="background:#10B981" data-color="#10B981" title="翡翠绿"></div>
+              <div class="color-swatch" style="background:#2563EB" data-color="#2563EB" title="琉璃蓝"></div>
+              <div class="color-swatch" style="background:#8B5CF6" data-color="#8B5CF6" title="薰衣紫"></div>
+              <div class="color-swatch" style="background:#EC4899" data-color="#EC4899" title="樱花粉"></div>
+            </div>
+          </div>
+
+          <!-- Font Family -->
+          <div class="control-row">
+            <span style="font-size:12px;font-weight:600;min-width:60px;color:var(--text-secondary);">选择字体:</span>
+            <select class="select-input font-family-select">
+              ${FONT_OPTIONS.map(f => `<option value="${f.value}">${f.name}</option>`).join('')}
+            </select>
+          </div>
+
+          <!-- Font Size -->
+          <div class="control-row">
+            <span style="font-size:12px;font-weight:600;min-width:60px;color:var(--text-secondary);">字号大小:</span>
+            <div class="range-slider-wrap">
+              <input type="range" class="range-slider font-size-slider" min="16" max="64" value="${data.defaultStyle.fontSize}">
+              <span class="range-value font-size-label">${data.defaultStyle.fontSize}px</span>
+            </div>
+            <div class="preset-chips">
+              <button class="chip-btn" data-size="20">小</button>
+              <button class="chip-btn" data-size="28">中</button>
+              <button class="chip-btn" data-size="40">大</button>
+              <button class="chip-btn" data-size="56">特大</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Background Settings -->
+        <div class="panel-section">
+          <div class="panel-title">🎨 背景设计 (手机全屏自适应)</div>
+          
+          <div class="bg-type-tabs">
+            <button class="bg-tab-btn ${data.bgType === 'color' ? 'active' : ''}" data-type="color">纯色</button>
+            <button class="bg-tab-btn ${data.bgType === 'gradient' ? 'active' : ''}" data-type="gradient">渐变</button>
+            <button class="bg-tab-btn ${data.bgType === 'image' ? 'active' : ''}" data-type="image">自定义图片</button>
+          </div>
+
+          <div class="bg-control-container"></div>
+        </div>
+      </div>
+
+      <!-- Right Mobile Mockup Preview -->
+      <div class="preview-column">
+        <div class="phone-mockup">
+          <div class="phone-mockup-backdrop" id="mockupBackdrop-${data.id}"></div>
+          <div class="phone-mockup-bg" id="mockupBg-${data.id}"></div>
+          <div class="phone-mockup-overlay"></div>
+          <div class="phone-mockup-content" id="mockupContent-${data.id}"></div>
+        </div>
+        <div class="preview-label">📱 微信扫码预览效果</div>
+      </div>
+    </div>
+  `;
+
+  const textarea = card.querySelector(".page-text-area");
+  const badge = card.querySelector(`#selectionBadge-${data.id}`);
+
+  function checkSelection() {
+    data.selStart = textarea.selectionStart;
+    data.selEnd = textarea.selectionEnd;
+
+    if (data.selStart < data.selEnd) {
+      const selectedText = textarea.value.substring(data.selStart, data.selEnd);
+      const label = selectedText.length > 8 ? selectedText.substring(0, 8) + '…' : selectedText;
+      badge.textContent = `已选中「${label}」（单独调整）`;
+      badge.classList.add("active");
+    } else {
+      badge.textContent = "未选定文本（调整全框所有文字）";
+      badge.classList.remove("active");
+    }
+  }
+
+  ["select", "mouseup", "keyup", "focus", "click"].forEach(evt => {
+    textarea.addEventListener(evt, checkSelection);
+  });
+
+  textarea.addEventListener("input", () => {
+    data.rawText = textarea.value;
+    syncCharStyles(data, data.rawText);
+    checkSelection();
+    updateMockup(data, card);
+  });
+
+  // Apply style helper according to strict rules:
+  // Rule 1: No selection -> Update default style and ALL characters
+  // Rule 2: Selected text -> Update ONLY selected character range
+  function applyStyle(prop, val) {
+    if (data.selStart < data.selEnd) {
+      // Rule 2: Selected range
+      for (let i = data.selStart; i < data.selEnd; i++) {
+        if (data.charStyles[i]) {
+          data.charStyles[i][prop] = val;
+        }
+      }
+    } else {
+      // Rule 1: Unselected -> All characters
+      data.defaultStyle[prop] = val;
+      for (let i = 0; i < data.charStyles.length; i++) {
+        data.charStyles[i][prop] = val;
+      }
+    }
+    updateMockup(data, card);
+  }
+
+  // Color picker
+  const fontColorInput = card.querySelector(".font-color-picker");
+  fontColorInput.addEventListener("input", () => {
+    applyStyle("fontColor", fontColorInput.value);
+  });
+
+  card.querySelectorAll(".color-swatch").forEach(swatch => {
+    swatch.addEventListener("click", () => {
+      const color = swatch.dataset.color;
+      fontColorInput.value = color;
+      applyStyle("fontColor", color);
+    });
+  });
+
+  // Font family
+  const fontFamilySelect = card.querySelector(".font-family-select");
+  fontFamilySelect.addEventListener("change", () => {
+    applyStyle("fontFamily", fontFamilySelect.value);
+  });
+
+  // Font size slider & chips
+  const fontSizeSlider = card.querySelector(".font-size-slider");
+  const fontSizeLabel = card.querySelector(".font-size-label");
+  fontSizeSlider.addEventListener("input", () => {
+    const size = parseInt(fontSizeSlider.value);
+    fontSizeLabel.textContent = `${size}px`;
+    applyStyle("fontSize", size);
+  });
+
+  card.querySelectorAll(".preset-chips .chip-btn").forEach(chip => {
+    chip.addEventListener("click", () => {
+      const size = parseInt(chip.dataset.size);
+      fontSizeSlider.value = size;
+      fontSizeLabel.textContent = `${size}px`;
+      applyStyle("fontSize", size);
+    });
+  });
+
+  // Background tabs
+  card.querySelectorAll(".bg-tab-btn").forEach(tab => {
+    tab.addEventListener("click", () => {
+      card.querySelectorAll(".bg-tab-btn").forEach(t => t.classList.remove("active"));
+      tab.classList.add("active");
+      data.bgType = tab.dataset.type;
+      renderBgControls(data, card);
+      updateMockup(data, card);
+    });
+  });
+
+  // Delete page
+  card.querySelector(".remove-page-btn").addEventListener("click", () => {
+    if (pageList.children.length <= 1) {
+      showToast("请至少保留一页留言卡片");
+      return;
+    }
+    pageDataMap.delete(data.id);
+    card.remove();
+    renumberPages();
+  });
+
+  renderBgControls(data, card);
+  updateMockup(data, card);
+
+  return card;
+}
+
+function renderBgControls(d, cardEl) {
+  const container = cardEl.querySelector(".bg-control-container");
+  if (!container) return;
+  container.innerHTML = "";
+
+  if (d.bgType === "color") {
+    const wrap = document.createElement("div");
+    wrap.className = "control-row";
+    wrap.innerHTML = `
+      <span style="font-size:12px;font-weight:600;min-width:60px;color:var(--text-secondary);">背景颜色:</span>
+      <input type="color" class="color-picker-input bg-color-picker" value="${d.bgValue.startsWith('#') ? d.bgValue : '#1d1d1f'}">
+    `;
+    const picker = wrap.querySelector(".bg-color-picker");
+    picker.addEventListener("input", () => {
+      d.bgValue = picker.value;
+      updateMockup(d, cardEl);
+    });
+    container.appendChild(wrap);
+  } else if (d.bgType === "gradient") {
+    const wrap = document.createElement("div");
+    wrap.className = "gradient-grid";
+    GRADIENT_PRESETS.forEach(g => {
+      const swatch = document.createElement("div");
+      swatch.className = "gradient-swatch" + (d.bgValue === g.value ? " active" : "");
+      swatch.style.background = g.value;
+      swatch.title = g.name;
+      swatch.addEventListener("click", () => {
+        wrap.querySelectorAll(".gradient-swatch").forEach(s => s.classList.remove("active"));
+        swatch.classList.add("active");
+        d.bgValue = g.value;
+        updateMockup(d, cardEl);
+      });
+      wrap.appendChild(swatch);
+    });
+    container.appendChild(wrap);
+  } else if (d.bgType === "image") {
+    const wrap = document.createElement("div");
+    wrap.className = "file-upload-box";
+    
+    const label = document.createElement("label");
+    label.className = "file-upload-btn";
+    label.innerHTML = d.imageName 
+      ? `📷 ${escapeHtml(d.imageName)}` 
+      : `🖼️ 上传自适应背景图片`;
+
+    const fileInput = document.createElement("input");
+    fileInput.type = "file";
+    fileInput.className = "file-upload-input";
+    fileInput.accept = "image/*";
+
+    fileInput.addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const formData = new FormData();
+      formData.append("file", file);
+      try {
+        label.innerHTML = "⏳ 正在高保真处理上传...";
+        const resp = await fetch("/api/upload", { method: "POST", body: formData });
+        const result = await resp.json();
+        if (result.url) {
+          d.imageUrl = result.url;
+          d.imageName = file.name;
+          d.bgValue = result.url;
+          label.innerHTML = `📷 ${escapeHtml(file.name)}`;
+          updateMockup(d, cardEl);
+        }
+      } catch (err) {
+        showToast("图片上传失败，请重试");
+        label.innerHTML = `🖼️ 上传自适应背景图片`;
+      }
+    });
+
+    label.appendChild(fileInput);
+    wrap.appendChild(label);
+
+    if (d.imageUrl) {
+      const clearBtn = document.createElement("button");
+      clearBtn.className = "btn btn-sm btn-danger";
+      clearBtn.textContent = "移除图片";
+      clearBtn.addEventListener("click", () => {
+        d.imageUrl = null;
+        d.imageName = null;
+        d.bgValue = "#1d1d1f";
+        renderBgControls(d, cardEl);
+        updateMockup(d, cardEl);
+      });
+      wrap.appendChild(clearBtn);
+    }
+    container.appendChild(wrap);
+  }
+}
+
+function updateMockup(d, cardEl) {
+  const backdrop = cardEl.querySelector(`#mockupBackdrop-${d.id}`);
+  const bg = cardEl.querySelector(`#mockupBg-${d.id}`);
+  const content = cardEl.querySelector(`#mockupContent-${d.id}`);
+  if (!bg || !content) return;
+
+  const renderedHtml = generateRenderedHtml(d, true);
+  content.innerHTML = renderedHtml || "<div class='card-text-flow' style='opacity:0.5;'>在此预览手机效果…</div>";
+
+  if (d.bgType === "color") {
+    backdrop.style.backgroundImage = "none";
+    backdrop.style.backgroundColor = "transparent";
+    bg.style.backgroundImage = "none";
+    bg.style.backgroundColor = d.bgValue;
+  } else if (d.bgType === "gradient") {
+    backdrop.style.backgroundImage = d.bgValue;
+    bg.style.backgroundImage = d.bgValue;
+  } else if (d.bgType === "image" && d.imageUrl) {
+    const url = `url('${d.imageUrl}')`;
+    backdrop.style.backgroundImage = url;
+    backdrop.style.backgroundColor = "transparent";
+    bg.style.backgroundImage = url;
+    bg.style.backgroundColor = "transparent";
+  } else {
+    backdrop.style.backgroundImage = "none";
+    bg.style.backgroundImage = "none";
+    bg.style.backgroundColor = "#1d1d1f";
+  }
+}
+
+function renumberPages() {
+  Array.from(pageList.children).forEach((card, idx) => {
+    const num = card.querySelector(".page-number");
+    if (num) num.textContent = `第 ${idx + 1} 页`;
+  });
+}
+
+function addPage() {
+  const data = createPageData();
+  const card = renderPageCard(data);
+  pageList.appendChild(card);
+  renumberPages();
+}
+
+// Init with 1 page
+pageList.innerHTML = "";
+pageDataMap.clear();
+pageCounter = 0;
+addPage();
+
+// Buttons
+document.getElementById("addPageBtnTop").addEventListener("click", addPage);
+document.getElementById("addPageBtnBottom").addEventListener("click", addPage);
+
+// Generate QR Code
+async function generateQR() {
+  const btnTop = document.getElementById("generateBtnTop");
+  const btnBottom = document.getElementById("generateBtnBottom");
+  const btns = [btnTop, btnBottom];
+
+  btns.forEach(b => {
+    b.disabled = true;
+    b.innerHTML = `生成中…`;
+  });
+
+  try {
+    const pages = [];
+    Array.from(pageList.children).forEach(card => {
+      const pid = parseInt(card.dataset.pageId);
+      const d = pageDataMap.get(pid);
+      if (!d) return;
+      const html = generateRenderedHtml(d, false); // full resolution HTML for viewer
+      pages.push({
+        text: html,
+        bg_type: d.bgType,
+        bg_value: d.bgType === "image" ? (d.imageUrl || "#1d1d1f") : d.bgValue,
+        font_color: d.defaultStyle.fontColor,
+        font_family: d.defaultStyle.fontFamily,
+        font_size: d.defaultStyle.fontSize
+      });
+    });
+
+    if (pages.length === 0) {
+      showToast("请至少添加一页内容");
+      return;
+    }
+
+    const resp = await fetch("/api/create", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pages, title: "一次性卡片" })
+    });
+    const result = await resp.json();
+
+    if (result.qr_png_b64) {
+      const qrDataUrl = "data:image/png;base64," + result.qr_png_b64;
+      document.getElementById("qrImage").src = qrDataUrl;
+      document.getElementById("qrDownloadBtn").href = qrDataUrl;
+      document.getElementById("qrDownloadBtn").download = `MomentFlash_${result.id}.png`;
+      document.getElementById("qrUrl").textContent = result.view_url;
+      document.getElementById("qrModal").classList.add("open");
+    } else {
+      showToast("生成失败，请刷新重试");
+    }
+  } catch (err) {
+    showToast("请求失败，请稍后重试");
+  } finally {
+    btns.forEach(b => {
+      b.disabled = false;
+      b.innerHTML = "生成微信扫码二维码";
+    });
+  }
+}
+
+document.getElementById("generateBtnTop").addEventListener("click", generateQR);
+document.getElementById("generateBtnBottom").addEventListener("click", generateQR);
+
+// Modal
+document.getElementById("modalCloseBtn").addEventListener("click", () => {
+  document.getElementById("qrModal").classList.remove("open");
+});
+document.getElementById("qrModal").addEventListener("click", (e) => {
+  if (e.target === e.currentTarget) {
+    document.getElementById("qrModal").classList.remove("open");
+  }
+});
+
+function showToast(msg) {
+  const toast = document.getElementById("toast");
+  toast.textContent = msg;
+  toast.classList.add("show");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => toast.classList.remove("show"), 2500);
+}
+</script>
+</body>
+</html>
